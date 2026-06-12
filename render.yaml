@@ -1,0 +1,102 @@
+# Render.com Blueprint — one web service + managed Postgres
+# + a small persistent disk for the PDF download cache.
+#
+# First-time setup:
+#   1. Push this repo to your own GitHub account.
+#   2. In the Render dashboard: New → Blueprint → pick your
+#      repo. Render reads render.yaml and creates the web
+#      service, the Postgres DB, and the disk automatically.
+#   3. Apply schema.pg.sql to the new DB:
+#        render psql scire-db -c "$(cat schema.pg.sql)"
+#   4. After creation, open the service → Environment → fill
+#      in every key marked `sync: false` below (OpenAI,
+#      Anthropic, Google OAuth, basic-auth credentials).
+#   5. Add the deployed URL's /auth/google/callback path to
+#      the GCP OAuth client's authorized redirect URIs, then
+#      visit https://<app>.onrender.com/settings to connect
+#      Google Drive.
+#
+# Subsequent deploys: push to the branch named in the
+# `branch:` field below (`production` here, with `main` as
+# staging). A fresh fork may only have `main` — set
+# `branch: main` below, or create a `production` branch, so
+# Render knows which branch to auto-deploy.
+#
+# Cost at the settings below (approximate):
+#   - Web Service Standard (2 GB RAM, 1 CPU): ~$25/mo
+#   - Managed Postgres (basic-256mb):          ~$6/mo
+#   - Persistent Disk (3 GB @ $0.25/GB/mo):    ~$0.75/mo
+#   - Total:                                   ~$32/mo
+
+databases:
+  # Managed Postgres — stores every domain table + the job
+  # queue. Automated daily snapshots, 7-day retention.
+  # basic-256mb is ~$6/mo with 1 GB storage — ample for
+  # current data (~30 MB). Upgrade to basic-1gb if needed.
+  - name: scire-db
+    databaseName: scire
+    user: scire
+    plan: basic-256mb
+    region: oregon
+
+services:
+  - type: web
+    name: scire
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
+    # Pick the region closest to you; see render.com/docs/regions.
+    region: oregon
+    # Branch Render auto-deploys. Change to `main` (or your
+    # default branch) if you don't keep a `production` branch.
+    branch: production
+    # /health returns {"ok":true} — see src/index.ts
+    healthCheckPath: /health
+    # Render sends SIGTERM, waits for the process to exit,
+    # then SIGKILLs. Our drain window is 30s (see
+    # src/index.ts); Render gives at least that much.
+    disk:
+      name: scire-data
+      mountPath: /data
+      sizeGB: 3
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: DATA_DIR
+        value: /data
+      # Postgres connection string. Wired from scire-db at
+      # deploy time. Required — src/index.ts exits early if
+      # this is unset.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scire-db
+          property: connectionString
+      # qpdf replaced pdf-lib for page slicing — per-job Node
+      # memory is <10 MB. But each qpdf subprocess uses
+      # native memory (~50-100 MB on a large PDF), and
+      # Render's container limit counts subprocess memory.
+      # 20 concurrent × ~100 MB = 2 GB ceiling on Standard.
+      # Locally (24 GB), override with JOB_CONCURRENCY=50.
+      - key: JOB_CONCURRENCY
+        value: "20"
+      # Secrets — set these in the Render dashboard after
+      # the service is created. sync: false keeps them out
+      # of this file and out of git.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: BASIC_AUTH_USER
+        sync: false
+      - key: BASIC_AUTH_PASS
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: NOTIFICATION_EMAIL
+        sync: false

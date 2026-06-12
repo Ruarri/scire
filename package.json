@@ -1,0 +1,36 @@
+{
+  "name": "scire",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Ruarri Rogan and Peter MacRobert",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "mcp": "tsx src/mcp-server.ts",
+    "mcp:key": "curl -s -u $BASIC_AUTH_USER:$BASIC_AUTH_PASS -X POST http://localhost:3000/api/mcp/keys | jq .",
+    "db:setup": "createdb scire 2>/dev/null; psql -d scire -f schema.pg.sql",
+    "db:reset": "dropdb --if-exists scire && createdb scire && psql -d scire -f schema.pg.sql",
+    "db:psql": "psql -d scire"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "dotenv": "^16.5.0",
+    "hono": "^4.7.0",
+    "pg": "^8.20.0",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.20.0",
+    "pdf-lib": "^1.17.1",
+    "typescript": "^5.8.0",
+    "vitest": "^4.1.4"
+  }
+}
