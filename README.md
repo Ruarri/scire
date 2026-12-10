@@ -284,6 +284,31 @@ The MCP server is a thin HTTP client — no database credentials leave the serve
 3. Restart Claude Desktop (Cmd+Q, reopen)
 4. Look for the hammer icon — 12 Scire tools should appear
 
+### Remote MCP connector (claude.ai, mobile, Claude Code)
+
+The same tools are also served over HTTPS at `/mcp`
+(MCP Streamable HTTP, stateless), so no local process is
+needed:
+
+1. Create a key in **Settings → MCP API Keys** (e.g. "claude.ai").
+2. In claude.ai: **Settings → Connectors → Add custom connector**.
+   URL: `https://<your-app>.onrender.com/mcp/<mcp-key>` — leave
+   the OAuth fields blank. The connector is then available in
+   every chat, on web, desktop and mobile.
+3. Claude Code (or any client that can send headers) can keep
+   the key out of the URL:
+   ```bash
+   claude mcp add --transport http scire https://<your-app>.onrender.com/mcp \
+     --header "Authorization: Bearer mcp_..."
+   ```
+
+The key-in-URL form exists because claude.ai custom
+connectors can't send custom headers — treat that URL like a
+password. Revoking the key in Settings cuts it off instantly.
+Tool calls run in-process against the same read-only
+`/api/mcp/*` routes, so auth, read-only enforcement and audit
+logging are identical to the stdio server.
+
 ### Available Tools
 
 | Tool | Description |

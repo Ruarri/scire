@@ -17,6 +17,10 @@ import { initLogger } from "./services/logger.js";
 import api from "./routes/api.js";
 import mcp from "./routes/mcp.js";
 import ui from "./routes/ui.js";
+import {
+  mountRemoteMcp,
+  isRemoteMcpPath,
+} from "./routes/mcp-remote.js";
 
 // ── Initialize database ──────────────────────────────
 
@@ -83,9 +87,14 @@ app.use("*", async (c, next) => {
   if (path.startsWith("/api/mcp/") && !isMcpKeyMgmt) {
     return next();
   }
+  // Remote MCP endpoint authenticates with its own key.
+  if (isRemoteMcpPath(path)) {
+    return next();
+  }
   return basicAuth(c, next);
 });
 
+mountRemoteMcp(app);
 app.route("/api/mcp", mcp);
 app.route("/api", api);
 app.route("/", ui);
